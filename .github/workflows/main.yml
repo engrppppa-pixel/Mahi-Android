@@ -6,78 +6,46 @@ on:
   push:
     branches: [main, master]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Mahi ZIP
+      - name: Find and extract Mahi v1.7 ZIP
         run: |
-          mkdir mahi-build
-          unzip -q MAHI_Android_Starter_v1.3_cloud_build.zip -d mahi-build
+          ZIP_FILE="$(find . -maxdepth 1 -type f -name 'MAHI_Android_Stonic_Style_v1.7_REVIEWED*.zip' -print -quit)"
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Mahi v1.7 ZIP was not found in the repository root."
+            ls -la
+            exit 1
+          fi
+          mkdir -p mahi-build
+          unzip -q "$ZIP_FILE" -d mahi-build
+          test -f mahi-build/settings.gradle.kts
+          test -f mahi-build/app/build.gradle.kts
 
-      - name: Fix Java and Kotlin JVM targets
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          p = Path("mahi-build/MAHI_Android_Starter/app/build.gradle.kts")
-          s = p.read_text()
-
-          s = re.sub(r'(?ms)^\s*compileOptions\s*\{\n.*?^\s*\}\s*\n?', '', s)
-          s = re.sub(r'(?ms)^\s*kotlinOptions\s*\{\n.*?^\s*\}\s*\n?', '', s)
-
-          lines = s.splitlines()
-          start = next(i for i, line in enumerate(lines) if line.strip() == "android {")
-          depth = 0
-          end = None
-
-          for i in range(start, len(lines)):
-              depth += lines[i].count("{") - lines[i].count("}")
-              if depth == 0:
-                  end = i
-                  break
-
-          if end is None:
-              raise SystemExit("Android block not found")
-
-          settings = [
-              "    compileOptions {",
-              "        sourceCompatibility = JavaVersion.VERSION_17",
-              "        targetCompatibility = JavaVersion.VERSION_17",
-              "    }",
-              "    kotlinOptions {",
-              '        jvmTarget = "17"',
-              "    }"
-          ]
-
-          lines[end:end] = settings
-          p.write_text("\n".join(lines) + "\n")
-          print("Java and Kotlin targets fixed.")
-
-          PY
-
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build APK
-        run: gradle -p mahi-build/MAHI_Android_Starter assembleDebug
+      - name: Build debug APK
+        run: gradle -p mahi-build --no-daemon assembleDebug
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Mahi-APK
-          path: mahi-build/MAHI_Android_Starter/app/build/outputs/apk/debug/app-debug.apk
+          name: Mahi-v1.7-APK
+          path: mahi-build/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
