@@ -1,3 +1,4 @@
+
 name: Build Mahi APK
 
 on:
@@ -18,16 +19,46 @@ jobs:
           mkdir mahi-build
           unzip -q MAHI_Android_Starter_v1.3_cloud_build.zip -d mahi-build
 
-      - name: Fix JVM targets
+      - name: Fix Java and Kotlin JVM targets
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
+
           p = Path("mahi-build/MAHI_Android_Starter/app/build.gradle.kts")
           s = p.read_text()
-          marker = '    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = "17"\n    }\n'
-          if 'jvmTarget = "17"' not in s:
-              s = s.replace("\n}", "\n" + marker + "}", 1)
-              p.write_text(s)
+
+          s = re.sub(r'(?ms)^\s*compileOptions\s*\{\n.*?^\s*\}\s*\n?', '', s)
+          s = re.sub(r'(?ms)^\s*kotlinOptions\s*\{\n.*?^\s*\}\s*\n?', '', s)
+
+          lines = s.splitlines()
+          start = next(i for i, line in enumerate(lines) if line.strip() == "android {")
+          depth = 0
+          end = None
+
+          for i in range(start, len(lines)):
+              depth += lines[i].count("{") - lines[i].count("}")
+              if depth == 0:
+                  end = i
+                  break
+
+          if end is None:
+              raise SystemExit("Android block not found")
+
+          settings = [
+              "    compileOptions {",
+              "        sourceCompatibility = JavaVersion.VERSION_17",
+              "        targetCompatibility = JavaVersion.VERSION_17",
+              "    }",
+              "    kotlinOptions {",
+              '        jvmTarget = "17"',
+              "    }"
+          ]
+
+          lines[end:end] = settings
+          p.write_text("\n".join(lines) + "\n")
+          print("Java and Kotlin targets fixed.")
+
           PY
 
       - name: Set up Java
