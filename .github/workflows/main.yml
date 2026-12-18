@@ -1,0 +1,40 @@
+name: Build Mahi APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find and extract Mahi ZIP
+        run: |
+          mkdir mahi-build
+          unzip -q MAHI_Android_Starter_v1.3_cloud_build.zip -d mahi-build
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        run: |
+          gradle -p mahi-build/MAHI_Android_Starter assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mahi-APK
+          path: mahi-build/MAHI_Android_Starter/app/build/outputs/apk/debug/app-debug.apk
