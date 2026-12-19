@@ -29,14 +29,29 @@ jobs:
           test -f mahi-build/settings.gradle.kts
           test -f mahi-build/app/build.gradle.kts
 
-      - name: Inspect Android chat integration source
+      - name: Configure secure Mahi AI endpoint
         run: |
-          echo "===== MainActivity.kt ====="
-          grep -n -A85 -B12 "private fun askAi" mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt
-          grep -n -A45 -B10 "private fun settings" mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt
-          grep -n -A30 "INTERNET" mahi-build/app/src/main/AndroidManifest.xml
-          echo "===== backend/server.js ====="
-          if [ -f mahi-build/backend/server.js ]; then sed -n '1,240p' mahi-build/backend/server.js; fi
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
+          s = p.read_text()
+          url = "https://mahi-bilingual-chat-companion-vct7.vercel.app/api/mobile-chat"
+          s, declaration_count = __import__("re").subn(
+              r'private var endpoint\\s*=\\s*""',
+              f'private var endpoint = "{url}"',
+              s,
+              count=1,
+          )
+          s, preference_count = __import__("re").subn(
+              r'getString\\("endpoint",\\s*""\\)',
+              f'getString("endpoint", "{url}")',
+              s,
+          )
+          if declaration_count + preference_count == 0:
+              raise SystemExit("Could not locate Android endpoint setting; stopping build safely.")
+          p.write_text(s)
+          print(f"Configured Mahi HTTPS endpoint (declaration={declaration_count}, preferences={preference_count}).")
+          PY
 
       - name: Align Java and Kotlin JVM targets
         run: |
