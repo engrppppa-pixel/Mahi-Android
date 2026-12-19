@@ -178,6 +178,9 @@ jobs:
       - name: Add native bridge and on-demand camera permission
         run: python3 scripts/patch_android_webview.py
 
+      - name: Connect visible mic to native tap-to-listen recognition
+        run: python3 scripts/patch_android_voice.py
+
       - name: Align Java and Kotlin JVM targets
         run: |
           python3 - <<'PY'
