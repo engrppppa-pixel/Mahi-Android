@@ -175,6 +175,112 @@ jobs:
           print("Installed the real Vercel interface and corrected API language values.")
           PY
 
+      - name: Add secure native bridge and on-demand camera permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
+          s = p.read_text()
+
+          js_import = "import android.webkit.JavascriptInterface"
+          if js_import not in s:
+              anchor = "import android.widget.Toast"
+              if anchor not in s:
+                  raise SystemExit("Android import anchor missing")
+              s = s.replace(anchor, anchor + "\\n" + js_import, 1)
+
+          old_web = """              "            settings.javaScriptEnabled = true",
+              "            settings.domStorageEnabled = true","""
+          new_web = """              "            settings.javaScriptEnabled = true",
+              "            addJavascriptInterface(MahiAndroidBridge(), \\"MahiAndroid\\")",
+              "            settings.domStorageEnabled = true","""
+          if old_web not in s:
+              raise SystemExit("WebView setup block not found")
+          s = s.replace(old_web, new_web, 1)
+
+          old_permission = """              "                override fun onPermissionRequest(request: PermissionRequest) {",
+              "                    runOnUiThread {",
+              "                        val audio = request.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }",
+              "                        if (audio.isNotEmpty() && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) request.grant(audio.toTypedArray()) else request.deny()",
+              "                    }",
+              "                }","""
+          new_permission = """              "                override fun onPermissionRequest(request: PermissionRequest) {",
+              "                    runOnUiThread {",
+              "                        if (request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {",
+              "                            pendingCameraRequest = request",
+              "                            requestPermissions(arrayOf(Manifest.permission.CAMERA), 8421)",
+              "                            return@runOnUiThread",
+              "                        }",
+              "                        val allowed = request.resources.filter { resource ->",
+              "                            (resource == PermissionRequest.RESOURCE_AUDIO_CAPTURE && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) ||",
+              "                            (resource == PermissionRequest.RESOURCE_VIDEO_CAPTURE && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)",
+              "                        }",
+              "                        if (allowed.isNotEmpty()) request.grant(allowed.toTypedArray()) else request.deny()",
+              "                    }",
+              "                }","""
+          if old_permission not in s:
+              raise SystemExit("WebView permission handler block not found")
+          s = s.replace(old_permission, new_permission, 1)
+
+          property_line = "              \"    private fun buildVoiceFirstScreen() {\","
+          if property_line not in s:
+              raise SystemExit("WebView builder marker missing")
+          s = s.replace(property_line, "              \"    private var pendingCameraRequest: PermissionRequest? = null\",\n" + property_line, 1)
+
+          bridge = '''
+              private inner class MahiAndroidBridge {
+                  @JavascriptInterface
+                  fun handleVoiceCommand(command: String) {
+                      if (command.isBlank() || command.length > 500) return
+                      runOnUiThread {
+                          if (!isFinishing && !isDestroyed) handleCommand(command)
+                      }
+                  }
+              }
+
+          '''
+          rounded = "    private fun rounded"
+          if rounded not in s:
+              raise SystemExit("MainActivity insertion point missing")
+          s = s.replace(rounded, bridge + rounded, 1)
+
+          callback_start = s.index("    override fun onRequestPermissionsResult(")
+          callback_end = s.index("    private fun startListening()", callback_start)
+          callback = s[callback_start:callback_end]
+          close = "        }\n    }\n\n"
+          if close not in callback:
+              raise SystemExit("Permission callback close marker missing")
+          extra = """        } else if (requestCode == 8421) {
+              val pending = pendingCameraRequest
+              pendingCameraRequest = null
+              if (pending != null && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                  pending.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+              } else {
+                  pending?.deny()
+              }
+          }
+      }
+
+      """
+          callback = callback.replace(close, extra, 1)
+          s = s[:callback_start] + callback + s[callback_end:]
+
+          if "MahiAndroidBridge" not in s or "pendingCameraRequest" not in s:
+              raise SystemExit("Native bridge or camera permission wiring incomplete")
+          p.write_text(s)
+
+          manifest = Path("mahi-build/app/src/main/AndroidManifest.xml")
+          m = manifest.read_text()
+          permission = '    <uses-permission android:name="android.permission.CAMERA" />'
+          if permission not in m:
+              if "    <application" not in m:
+                  raise SystemExit("Manifest application tag missing")
+              m = m.replace("    <application", permission + "\\n    <application", 1)
+          manifest.write_text(m)
+          print("Native MahiAndroid bridge enabled; camera permission is requested only when the page asks for video capture.")
+          PY
+
       - name: Align Java and Kotlin JVM targets
         run: |
           python3 - <<'PY'
