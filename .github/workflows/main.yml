@@ -111,6 +111,64 @@ jobs:
           print("Installed original Vercel girl avatar with idle animation and corrected API settings.")
           PY
 
+      - name: Match the exact Vercel interface and fix mobile AI payload
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
+          s = p.read_text()
+
+          # The Vercel API accepts only "ur" or "en"; Android locale tags were rejected.
+          old = 'JSONObject().put("message", message).put("language", language)'
+          new = 'JSONObject().put("message", message).put("language", if (language.startsWith("en", ignoreCase = true)) "en" else "ur")'
+          if old not in s:
+              raise SystemExit("Could not find mobile AI request payload; stopping safely.")
+          s = s.replace(old, new, 1)
+
+          # Show the real deployed Vercel web app in a WebView, not a native imitation.
+          for imp in ["import android.webkit.WebView", "import android.webkit.WebViewClient", "import android.webkit.WebChromeClient", "import android.webkit.PermissionRequest"]:
+              if imp not in s:
+                  s = s.replace("import android.widget.Toast", "import android.widget.Toast\\n" + imp, 1)
+
+          web_screen = r'''    private fun buildVoiceFirstScreen() {
+              status = TextView(this).apply { text = "Mahi is ready"; visibility = View.GONE }
+              transcript = TextView(this).apply { text = ""; visibility = View.GONE }
+              val web = WebView(this).apply {
+                  settings.javaScriptEnabled = true
+                  settings.domStorageEnabled = true
+                  settings.mediaPlaybackRequiresUserGesture = false
+                  webViewClient = WebViewClient()
+                  webChromeClient = object : WebChromeClient() {
+                      override fun onPermissionRequest(request: PermissionRequest) {
+                          runOnUiThread {
+                              val audio = request.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
+                              if (audio.isNotEmpty() && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                  request.grant(audio.toTypedArray())
+                              } else {
+                                  request.deny()
+                              }
+                          }
+                      }
+                  }
+                  loadUrl("https://mahi-bilingual-chat-companion-vct7.vercel.app/")
+              }
+              setContentView(web)
+          }
+
+'''
+          pattern = r'    private fun buildVoiceFirstScreen\(\) \{.*?\n    \}\n\n    private fun rounded'
+          replacement = web_screen + '    private fun rounded'
+          s2, count = re.subn(pattern, replacement, s, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not replace native screen with the exact Vercel interface.")
+          s = s2
+
+          p.write_text(s)
+          print("Vercel WebView interface installed; mobile API language now sends ur/en.")
+          PY
+
       - name: Align Java and Kotlin JVM targets
         run: |
           python3 - <<'PY'
