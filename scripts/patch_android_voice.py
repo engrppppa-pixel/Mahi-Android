@@ -1,0 +1,135 @@
+from pathlib import Path
+
+p = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
+s = p.read_text()
+
+# Keep a reference to the WebView so native recognition can return its transcript.
+if "private var mahiWebView: WebView? = null" not in s:
+    anchor = "    private var pendingCameraRequest: PermissionRequest? = null"
+    if anchor not in s:
+        raise SystemExit("WebView permission patch marker missing")
+    s = s.replace(anchor, anchor + "\n    private var mahiWebView: WebView? = null\n    private var webRecognizer: SpeechRecognizer? = null", 1)
+
+s = s.replace("            setContentView(web)", "            mahiWebView = web\n            setContentView(web)", 1)
+
+# The webpage owns the microphone button. Do not start a second hidden listener on app launch.
+s = s.replace(
+    "if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), REQ_PERMISSIONS) else startListening()",
+    "if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), REQ_PERMISSIONS)",
+    1,
+)
+s = s.replace(
+    "if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()",
+    "if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) status.text = \"Microphone permission is needed for voice commands.\"",
+    1,
+)
+
+# Extend the JavaScript bridge: recognition starts only after the user taps the webpage mic.
+old_bridge = """    private inner class MahiAndroidBridge {
+        @JavascriptInterface
+        fun handleVoiceCommand(command: String) {
+            if (command.isBlank() || command.length > 500) return
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) handleCommand(command)
+            }
+        }
+    }"""
+new_bridge = """    private inner class MahiAndroidBridge {
+        @JavascriptInterface
+        fun handleVoiceCommand(command: String) {
+            if (command.isBlank() || command.length > 500) return
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) handleCommand(command)
+            }
+        }
+
+        @JavascriptInterface
+        fun startListening(locale: String) {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) startWebVoiceRecognition(locale)
+            }
+        }
+
+        @JavascriptInterface
+        fun stopListening() {
+            runOnUiThread { stopWebVoiceRecognition() }
+        }
+    }"""
+if old_bridge not in s:
+    raise SystemExit("Native JavaScript bridge block not found")
+s = s.replace(old_bridge, new_bridge, 1)
+
+methods = """    private fun dispatchWebTranscript(statusValue: String, textValue: String = "") {
+        val detail = JSONObject().put("status", statusValue).put("text", textValue)
+        val js = "window.dispatchEvent(new CustomEvent('mahi-native-transcript',{detail:$detail}));"
+        mahiWebView?.post { mahiWebView?.evaluateJavascript(js, null) }
+    }
+
+    private fun stopWebVoiceRecognition() {
+        webRecognizer?.cancel()
+        webRecognizer?.destroy()
+        webRecognizer = null
+    }
+
+    private fun startWebVoiceRecognition(locale: String) {
+        stopWebVoiceRecognition()
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            dispatchWebTranscript("denied")
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            dispatchWebTranscript("failed")
+            return
+        }
+        try {
+            val sr = SpeechRecognizer.createSpeechRecognizer(this)
+            webRecognizer = sr
+            sr.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onError(error: Int) {
+                    dispatchWebTranscript(if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) "denied" else "nothing")
+                    stopWebVoiceRecognition()
+                }
+                override fun onResults(results: Bundle?) {
+                    val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    dispatchWebTranscript(if (spoken.isBlank()) "nothing" else "heard", spoken)
+                    stopWebVoiceRecognition()
+                }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (locale.startsWith("ur", true)) "ur-PK" else "en-PK")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, if (locale.startsWith("ur", true)) "ur-PK" else "en-PK")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            }
+            sr.startListening(intent)
+        } catch (_: Exception) {
+            stopWebVoiceRecognition()
+            dispatchWebTranscript("failed")
+        }
+    }
+
+"""
+marker = "    private fun rounded"
+if methods not in s:
+    if marker not in s:
+        raise SystemExit("Native method insertion point not found")
+    s = s.replace(marker, methods + marker, 1)
+
+# Release the tap-to-listen recognizer when the activity is destroyed.
+if "stopWebVoiceRecognition()" not in s[s.find("override fun onDestroy"):]:
+    destroy = s.find("override fun onDestroy")
+    if destroy >= 0:
+        close = s.find("\n    }", destroy)
+        if close >= 0:
+            s = s[:close] + "\n        stopWebVoiceRecognition()" + s[close:]
+
+p.write_text(s)
+print("Native microphone now starts only from the visible mic button; hidden startup listening disabled.")
