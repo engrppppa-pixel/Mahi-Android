@@ -157,8 +157,11 @@ jobs:
               "            webChromeClient = object : WebChromeClient() {",
               "                override fun onPermissionRequest(request: PermissionRequest) {",
               "                    runOnUiThread {",
-              "                        val audio = request.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }",
-              "                        if (audio.isNotEmpty() && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) request.grant(audio.toTypedArray()) else request.deny()",
+              "                        val allowed = request.resources.filter { resource ->",
+              "                            (resource == PermissionRequest.RESOURCE_AUDIO_CAPTURE && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) ||",
+              "                            (resource == PermissionRequest.RESOURCE_VIDEO_CAPTURE && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)",
+              "                        }",
+              "                        if (allowed.isNotEmpty()) request.grant(allowed.toTypedArray()) else request.deny()",
               "                    }",
               "                }",
               "            }",
@@ -195,7 +198,7 @@ jobs:
           s = main.read_text()
 
           old_permissions = 'val needed = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS)'
-          new_permissions = 'val needed = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)'
+          new_permissions = 'val needed = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE, Manifest.permission.CAMERA)'
           if old_permissions not in s:
               raise SystemExit("Could not find runtime permission list.")
           s = s.replace(old_permissions, new_permissions, 1)
@@ -239,11 +242,15 @@ jobs:
           manifest = Path("mahi-build/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
           permission = '    <uses-permission android:name="android.permission.CALL_PHONE" />'
+          camera_permission = '    <uses-permission android:name="android.permission.CAMERA" />'
           if permission not in m:
               app_tag = "    <application"
               if app_tag not in m:
                   raise SystemExit("Could not locate application tag in manifest.")
               m = m.replace(app_tag, permission + "\n" + app_tag, 1)
+          if camera_permission not in m:
+              app_tag = "    <application"
+              m = m.replace(app_tag, camera_permission + "\\n" + app_tag, 1)
           manifest.write_text(m)
 
           print("Direct call permission and ACTION_CALL are configured.")
