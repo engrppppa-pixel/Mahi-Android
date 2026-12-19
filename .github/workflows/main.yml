@@ -33,30 +33,37 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
+
           p = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
           s = p.read_text()
           url = "https://mahi-bilingual-chat-companion-vct7.vercel.app/api/mobile-chat"
-          s, declaration_count = __import__("re").subn(
-              r'private var endpoint\s*=\s*""',
+
+          s, declaration_count = re.subn(
+              r'private var endpoint\\s*=\\s*""',
               f'private var endpoint = "{url}"',
               s,
               count=1,
           )
-          s, preference_count = __import__("re").subn(
-              r'getString\("endpoint",\s*""\)',
+          s, preference_count = re.subn(
+              r'getString\\("endpoint",\\s*""\\)',
               f'getString("endpoint", "{url}")',
               s,
           )
-          # Prevent an old SharedPreferences value from overriding the
-          # endpoint compiled into this APK.
-          s, forced_preference_count = __import__("re").subn(
-              r'(?m)^(\s*)endpoint\s*=\s*prefs\.getString\("endpoint",\s*.*?\)\s*\?:\s*.*
-              lambda m: f'{m.group(1)}endpoint = "{url}"',
-              s,
-          )
-          if declaration_count + preference_count == 0:
+
+          lines = s.splitlines()
+          forced_preference_count = 0
+          for i, line in enumerate(lines):
+              if "endpoint = prefs.getString(" in line:
+                  indent = line[:len(line) - len(line.lstrip())]
+                  lines[i] = f'{indent}endpoint = "{url}"'
+                  forced_preference_count += 1
+
+          if declaration_count + preference_count + forced_preference_count == 0:
               raise SystemExit("Could not locate Android endpoint setting; stopping build safely.")
-          p.write_text(s)
+          if "endpoint = prefs.getString(" in "\\n".join(lines):
+              raise SystemExit("Old SharedPreferences endpoint assignment remains; stopping build.")
+          p.write_text("\\n".join(lines) + "\\n")
           print(f"Configured Mahi HTTPS endpoint (declaration={declaration_count}, preferences={preference_count}, forced_preference={forced_preference_count}).")
           PY
 
