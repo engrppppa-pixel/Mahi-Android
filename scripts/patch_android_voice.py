@@ -135,6 +135,7 @@ contact_gate = """        if ((q.contains("whatsapp") || q.contains("wtsapp") ||
             speak("Contacts access ki ijazat dein, phir main aapka kaam jari rakhungi.")
             return
         }
+"""
 dispatch_anchor = '        val q = command.lowercase(Locale.ROOT)\n        when {'
 if contact_gate not in s:
     if dispatch_anchor not in s:
