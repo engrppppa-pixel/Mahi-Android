@@ -12,8 +12,7 @@ if "private var mahiWebView: WebView? = null" not in s:
     anchor = "    private var pendingCameraRequest: PermissionRequest? = null"
     if anchor not in s:
         raise SystemExit("WebView permission patch marker missing")
-    s = s.replace(anchor, anchor + "\n    private var mahiWebView: WebView? = null\n    private var webRecognizer: SpeechRecognizer? = null\n    private var pendingWebVoiceLocale: String? = null
-    private var pendingContactCommand: String? = null", 1)
+    s = s.replace(anchor, anchor + "\n    private var mahiWebView: WebView? = null\n    private var webRecognizer: SpeechRecognizer? = null\n    private var pendingWebVoiceLocale: String? = null\n    private var pendingContactCommand: String? = null", 1)
 
 s = s.replace("        setContentView(web)", "        mahiWebView = web\n        setContentView(web)", 1)
 
