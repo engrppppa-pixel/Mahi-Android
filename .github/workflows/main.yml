@@ -115,7 +115,6 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           p = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
           s = p.read_text()
@@ -133,7 +132,7 @@ jobs:
           ]
           for imp in imports:
               if imp not in s:
-                  s = s.replace("import android.widget.Toast", "import android.widget.Toast\\n" + imp, 1)
+                  s = s.replace("import android.widget.Toast", "import android.widget.Toast" + chr(10) + imp, 1)
 
           new_func = "\\n".join([
               "    private fun buildVoiceFirstScreen() {",
@@ -158,10 +157,9 @@ jobs:
               "    }",
               "",
           ])
-          pattern = r"    private fun buildVoiceFirstScreen\\(\\) \\{.*?\\n    \\}\\n\\n    private fun rounded"
-          s, count = re.subn(pattern, lambda _: new_func + "    private fun rounded", s, count=1, flags=re.S)
-          if count != 1:
-              raise SystemExit("Could not replace old Android screen.")
+          start = s.index("    private fun buildVoiceFirstScreen() {")
+          end = s.index("    private fun rounded", start)
+          s = s[:start] + new_func + s[end:]
           p.write_text(s)
           print("Installed the real Vercel interface and corrected API language values.")
           PY
