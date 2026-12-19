@@ -20,7 +20,7 @@ s = s.replace(
 )
 s = s.replace(
     "if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()",
-    "// Microphone permission denial is reported by the webpage when the mic is tapped.",
+    "if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) Toast.makeText(this, \"Microphone permission is required for voice commands.\", Toast.LENGTH_SHORT).show()",
     1,
 )
 
@@ -131,5 +131,7 @@ if "stopWebVoiceRecognition()" not in s[s.find("override fun onDestroy"):]:
         if close >= 0:
             s = s[:close] + "\n        stopWebVoiceRecognition()" + s[close:]
 
+lines = s.splitlines()
+print("\\n".join(f"{i + 1}: {lines[i]}" for i in range(194, min(214, len(lines)))))
 p.write_text(s)
 print("Native microphone now starts only from the visible mic button; hidden startup listening disabled.")
