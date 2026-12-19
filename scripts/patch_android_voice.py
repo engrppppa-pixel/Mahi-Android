@@ -178,6 +178,11 @@ s = s.replace(
 )
 
 s = s.replace(
+    'val name = extractPerson(command, listOf("call", "phone", "ko call", "ko phone", "کال", "فون", "milao", "karo"))',
+    'val name = extractContactName(command)'
+)
+
+s = s.replace(
     'Regex("(?i)(?:message|msg)\\\\s+(?:bhejo|send(?:\\\\s+kar(?:\\\\s+do)?)?)\\\\s*[:,-]?\\\\s*(.+)$"),',
     'Regex("(?iu)(?:message|msg)\\\\s+(?:bhejo|send|karo|kry|krdo|kar\\\\s+do|likho|likh\\\\s+do)\\\\s*(?:ke|that)?\\\\s*[:,-]?\\\\s*(.+)$"),'
 )
