@@ -240,8 +240,9 @@ methods = """    private fun dispatchWebTranscript(statusValue: String, textValu
                 // Urdu is primary; supported Android speech services may switch to English for English commands.
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ur-PK")
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ur-PK")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED, true)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCHING_ALLOWED, true)
+                putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true)
+                putExtra("android.speech.extra.ENABLE_LANGUAGE_SWITCH", "balanced")
+                putStringArrayListExtra("android.speech.extra.LANGUAGE_SWITCH_ALLOWED_LANGUAGES", arrayListOf("ur-PK", "en-PK", "en-US"))
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             }
