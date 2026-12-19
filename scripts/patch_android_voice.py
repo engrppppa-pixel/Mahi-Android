@@ -147,7 +147,7 @@ s = s.replace(
     'q.contains("whatsapp") || q.contains("wtsapp") || q.contains("what\\'s app") || q.contains("واٹس ایپ") || q.contains("واٹس اپ") -> handleWhatsApp(command)'
 )
 
-helper = """    private fun extractContactName(command: String): String {
+helper = r"""    private fun extractContactName(command: String): String {
         val patterns = listOf(
             Regex("(?iu)(?:mere\\\\s+liye|mery\\\\s+liye|meray\\\\s+liye)\\\\s+([\\\\p{L}][\\\\p{L}\\\\p{M}0-9'-]{1,30})\\\\s+ko"),
             Regex("(?iu)([\\\\p{L}][\\\\p{L}\\\\p{M}0-9'-]{1,30})\\\\s+ko\\\\s+(?:whatsapp|wtsapp|message|msg|call|phone)"),
