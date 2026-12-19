@@ -420,6 +420,83 @@ jobs:
           print("Updated guarded accessibility send: exact contact + exact message + one successful click.")
           PY
 
+      - name: Verify WhatsApp Accessibility wiring and shared preferences
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+
+          root = Path("mahi-build/app/src/main")
+          main = root / "java/com/mahi/assistant/MainActivity.kt"
+          service = root / "java/com/mahi/assistant/WhatsAppSendAccessibilityService.kt"
+          manifest = root / "AndroidManifest.xml"
+          prefs_source = main.read_text()
+
+          # The Activity and AccessibilityService must use the same preference file.
+          match = re.search(r'(?:private\\s+)?(?:const\\s+)?val\\s+PREFS\\s*=\\s*"([^"]+)"', prefs_source)
+          if not match:
+              match = re.search(r'PREFS\\s*=\\s*"([^"]+)"', prefs_source)
+          if not match:
+              raise SystemExit("Could not resolve MainActivity PREFS name; refusing to build unsafe WhatsApp helper.")
+          prefs_name = match.group(1)
+          svc = service.read_text()
+          svc = re.sub(r'getSharedPreferences\\("[^"]+",\\s*MODE_PRIVATE\\)', f'getSharedPreferences("{prefs_name}", MODE_PRIVATE)', svc, count=1)
+          if f'getSharedPreferences("{prefs_name}", MODE_PRIVATE)' not in svc:
+              raise SystemExit("Could not align WhatsApp service preferences.")
+          service.write_text(svc)
+
+          # Ensure Android registers the AccessibilityService and its configuration.
+          android = "{http://schemas.android.com/apk/res/android}"
+          ET.register_namespace("android", android)
+          tree = ET.parse(manifest)
+          doc = tree.getroot()
+          app = doc.find("application")
+          if app is None:
+              raise SystemExit("AndroidManifest has no application element.")
+          service_name = ".WhatsAppSendAccessibilityService"
+          registered = None
+          for item in app.findall("service"):
+              if item.get(android + "name") in (service_name, "com.mahi.assistant.WhatsAppSendAccessibilityService"):
+                  registered = item
+                  break
+          if registered is None:
+              registered = ET.SubElement(app, "service")
+              registered.set(android + "name", service_name)
+          registered.set(android + "permission", "android.permission.BIND_ACCESSIBILITY_SERVICE")
+          registered.set(android + "exported", "true")
+          intent = registered.find("intent-filter")
+          if intent is None:
+              intent = ET.SubElement(registered, "intent-filter")
+          action = intent.find("action")
+          if action is None:
+              action = ET.SubElement(intent, "action")
+          action.set(android + "name", "android.accessibilityservice.AccessibilityService")
+          metadata = None
+          for item in registered.findall("meta-data"):
+              if item.get(android + "name") == "android.accessibilityservice":
+                  metadata = item
+                  break
+          if metadata is None:
+              metadata = ET.SubElement(registered, "meta-data")
+          metadata.set(android + "name", "android.accessibilityservice")
+          metadata.set(android + "resource", "@xml/whatsapp_accessibility_service")
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+
+          config = root / "res/xml/whatsapp_accessibility_service.xml"
+          config.parent.mkdir(parents=True, exist_ok=True)
+          config.write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewTextChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:notificationTimeout="100"
+              android:canRetrieveWindowContent="true"
+              android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
+              android:description="@string/app_name" />
+          ''')
+          print("WhatsApp helper now shares the exact Activity preferences and is registered in AndroidManifest.")
+          PY
+
       - name: Align Java and Kotlin JVM targets
         run: |
           python3 - <<'PY'
