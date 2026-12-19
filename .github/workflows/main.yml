@@ -189,6 +189,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import textwrap
 
           main = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
           s = main.read_text()
@@ -302,6 +303,7 @@ jobs:
               }
 
               '''
+          replacement = replacement.replace("\\\\", "\\")
           s = s[:start] + replacement + s[end:]
           main.write_text(s)
 
@@ -391,7 +393,7 @@ jobs:
               override fun onInterrupt() {}
           }
           '''
-          service.write_text(service_code)
+          service.write_text(textwrap.dedent(service_code).lstrip())
 
           print("Added Urdu/Roman Urdu/English WhatsApp recipient and message parsing.")
           print("Updated guarded accessibility send: exact contact + exact message + one successful click.")
