@@ -192,15 +192,13 @@ jobs:
           start = s.index("    private fun buildVoiceFirstScreen() {")
           end = s.index("    private fun rounded", start)
           s = s[:start] + new_func + s[end:]
-          old_callback = """        if (requestCode == REQ_PERMISSIONS) {
-              if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()
-              else status.text = "Microphone permission is needed for voice commands."
-          }
-      }"""
-          new_callback = """        if (requestCode == REQ_PERMISSIONS) {
-              if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()
-              else status.text = "Microphone permission is needed for voice commands."
-          } else if (requestCode == 8421) {
+          callback_start = s.index("    override fun onRequestPermissionsResult(")
+          callback_end = s.index("    private fun startListening()", callback_start)
+          callback = s[callback_start:callback_end]
+          marker = "        }\n    }\n\n"
+          if marker not in callback:
+              raise SystemExit("Could not locate the Android permission callback end.")
+          camera_result = """        } else if (requestCode == 8421) {
               val pending = pendingWebPermissionRequest
               pendingWebPermissionRequest = null
               if (pending != null && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
@@ -209,10 +207,9 @@ jobs:
                   pending?.deny()
               }
           }
-      }"""
-          if old_callback not in s:
-              raise SystemExit("Could not safely add on-demand camera permission result handling.")
-          s = s.replace(old_callback, new_callback, 1)
+      }\n\n"""
+          callback = callback.replace(marker, camera_result, 1)
+          s = s[:callback_start] + callback + s[callback_end:]
           if "pendingWebPermissionRequest" not in s or "requestPermissions(arrayOf(Manifest.permission.CAMERA), 8421)" not in s:
               raise SystemExit("On-demand camera permission wiring is incomplete.")
           p.write_text(s)
