@@ -111,6 +111,14 @@ callback_replacement = """    override fun onRequestPermissionsResult(requestCod
             } else {
                 dispatchWebTranscript("denied")
             }
+        } else if (requestCode == 8421) {
+            val pending = pendingCameraRequest
+            pendingCameraRequest = null
+            if (pending != null && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                pending.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+            } else {
+                pending?.deny()
+            }
         } else if (requestCode == 8423) {
             val command = pendingContactCommand
             pendingContactCommand = null
