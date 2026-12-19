@@ -259,7 +259,7 @@ jobs:
           s = main.read_text()
           for imp in ["import android.content.ComponentName", "import android.provider.Settings"]:
               if imp not in s:
-                  s = s.replace("import android.content.Context", "import android.content.Context\\n" + imp, 1)
+                  s = s.replace("import android.content.Context", "import android.content.Context\n" + imp, 1)
           start = s.find("    private fun handleWhatsApp(command: String) {")
           end = s.find("    private fun extractPerson(", start)
           if start < 0 or end < 0:
