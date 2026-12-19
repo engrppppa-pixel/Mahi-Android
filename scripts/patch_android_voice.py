@@ -12,7 +12,8 @@ if "private var mahiWebView: WebView? = null" not in s:
     anchor = "    private var pendingCameraRequest: PermissionRequest? = null"
     if anchor not in s:
         raise SystemExit("WebView permission patch marker missing")
-    s = s.replace(anchor, anchor + "\n    private var mahiWebView: WebView? = null\n    private var webRecognizer: SpeechRecognizer? = null\n    private var pendingWebVoiceLocale: String? = null", 1)
+    s = s.replace(anchor, anchor + "\n    private var mahiWebView: WebView? = null\n    private var webRecognizer: SpeechRecognizer? = null\n    private var pendingWebVoiceLocale: String? = null
+    private var pendingContactCommand: String? = null", 1)
 
 s = s.replace("        setContentView(web)", "        mahiWebView = web\n        setContentView(web)", 1)
 
@@ -111,11 +112,71 @@ callback_replacement = """    override fun onRequestPermissionsResult(requestCod
             } else {
                 dispatchWebTranscript("denied")
             }
+        } else if (requestCode == 8423) {
+            val command = pendingContactCommand
+            pendingContactCommand = null
+            if (results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED && !command.isNullOrBlank()) {
+                handleCommand(command)
+            } else {
+                speak("Contacts ki permission zaroori hai. Android Settings mein Mahi ko Contacts access dein.")
+            }
         }
     }"""
 s, callback_count = re.subn(callback_pattern, callback_replacement, s, count=1, flags=re.S)
 if callback_count != 1:
     raise SystemExit("Could not replace legacy microphone permission callback")
+
+# Request Contacts only when a voice command actually needs a contact.
+contact_gate = """        if ((q.contains("whatsapp") || q.contains("wtsapp") || q.contains("what's app") ||
+             q.contains("واٹس ایپ") || q.contains("واٹس اپ") ||
+             q.contains("call") || q.contains("phone") || q.contains("کال") || q.contains("فون")) &&
+            checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            pendingContactCommand = command
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 8423)
+            speak("Contacts access ki ijazat dein, phir main aapka kaam jari rakhungi.")
+            return
+        }
+dispatch_anchor = '        val q = command.lowercase(Locale.ROOT)\n        when {'
+if contact_gate not in s:
+    if dispatch_anchor not in s:
+        raise SystemExit("Could not find command routing point for Contacts permission")
+    s = s.replace(dispatch_anchor, '        val q = command.lowercase(Locale.ROOT)\n' + contact_gate + '        when {', 1)
+
+s = s.replace(
+    'q.contains("whatsapp") || q.contains("واٹس ایپ") || q.contains("واٹس اپ") -> handleWhatsApp(command)',
+    'q.contains("whatsapp") || q.contains("wtsapp") || q.contains("what\\'s app") || q.contains("واٹس ایپ") || q.contains("واٹس اپ") -> handleWhatsApp(command)'
+)
+
+helper = """    private fun extractContactName(command: String): String {
+        val patterns = listOf(
+            Regex("(?iu)(?:mere\\\\s+liye|mery\\\\s+liye|meray\\\\s+liye)\\\\s+([\\\\p{L}][\\\\p{L}\\\\p{M}0-9'-]{1,30})\\\\s+ko"),
+            Regex("(?iu)([\\\\p{L}][\\\\p{L}\\\\p{M}0-9'-]{1,30})\\\\s+ko\\\\s+(?:whatsapp|wtsapp|message|msg|call|phone)"),
+            Regex("(?iu)(?:to|for)\\\\s+([\\\\p{L}][\\\\p{L}\\\\p{M}0-9'-]{1,30})"),
+            Regex("(?iu)(?:whatsapp|wtsapp|واٹس\\\\s*ایپ|واٹس\\\\s*اپ)\\\\s+(?:pe|par|per)\\\\s+(?:mere\\\\s+liye\\\\s+|mery\\\\s+liye\\\\s+)?([\\\\p{L}][\\\\p{L}\\\\p{M}0-9'-]{1,30})\\\\s+ko")
+        )
+        for (pattern in patterns) {
+            val match = pattern.find(command)
+            if (match != null) return match.groupValues[1].trim()
+        }
+        return extractPerson(command, listOf("whatsapp", "wtsapp", "what's app", "واٹس ایپ", "واٹس اپ", "ko message", "ko msg", "message bhejo", "msg bhejo"))
+    }
+
+"""
+if "private fun extractContactName(command: String)" not in s:
+    s = s.replace('    private fun extractPerson(command: String, markers: List<String>): String {', helper + '    private fun extractPerson(command: String, markers: List<String>): String {', 1)
+s = s.replace(
+    'val name = extractPerson(command, listOf("whatsapp", "واٹس ایپ", "واٹس اپ", "ko message", "ko msg", "message bhejo", "msg bhejo"))',
+    'val name = extractContactName(command)'
+)
+
+s = s.replace(
+    'Regex("(?i)(?:message|msg)\\\\s+(?:bhejo|send(?:\\\\s+kar(?:\\\\s+do)?)?)\\\\s*[:,-]?\\\\s*(.+)$"),',
+    'Regex("(?iu)(?:message|msg)\\\\s+(?:bhejo|send|karo|kry|krdo|kar\\\\s+do|likho|likh\\\\s+do)\\\\s*(?:ke|that)?\\\\s*[:,-]?\\\\s*(.+)$"),'
+)
+s = s.replace(
+    'Regex("(?i)(?:likho|keh\\\\s+do)\\\\s*[:,-]?\\\\s*(.+)$"),',
+    'Regex("(?iu)(?:likho|likh\\\\s+do|keh\\\\s+do|bolo|batao)\\\\s*[:,-]?\\\\s*(.+)$"),'
+)
 
 methods = """    private fun dispatchWebTranscript(statusValue: String, textValue: String = "") {
         val detail = JSONObject().put("status", statusValue).put("text", textValue)
