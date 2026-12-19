@@ -3,9 +3,6 @@ from pathlib import Path
 p = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
 s = p.read_text()
 
-if "import android.speech.tts.UtteranceProgressListener" not in s:
-    s = s.replace("import android.speech.tts.TextToSpeech", "import android.speech.tts.TextToSpeech\\nimport android.speech.tts.UtteranceProgressListener", 1)
-
 # Keep a reference to the WebView so native recognition can return its transcript.
 if "private var mahiWebView: WebView? = null" not in s:
     anchor = "    private var pendingCameraRequest: PermissionRequest? = null"
@@ -70,7 +67,7 @@ new_bridge = """    private inner class MahiAndroidBridge {
                     }
                     tts.setSpeechRate(1.0f)
                     tts.setPitch(1.0f)
-                    tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {}
                         override fun onDone(utteranceId: String?) {
                             runOnUiThread { mahiWebView?.evaluateJavascript("window.dispatchEvent(new Event('mahi-native-speech-ended'))", null) }
