@@ -237,8 +237,11 @@ methods = """    private fun dispatchWebTranscript(statusValue: String, textValu
             })
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (locale.startsWith("ur", true)) "ur-PK" else "en-PK")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, if (locale.startsWith("ur", true)) "ur-PK" else "en-PK")
+                // Urdu is primary; supported Android speech services may switch to English for English commands.
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ur-PK")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ur-PK")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED, true)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCHING_ALLOWED, true)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             }
