@@ -134,7 +134,7 @@ jobs:
               if imp not in s:
                   s = s.replace("import android.widget.Toast", "import android.widget.Toast" + chr(10) + imp, 1)
 
-          new_func = "\\n".join([
+          new_func = chr(10).join([
               "    private fun buildVoiceFirstScreen() {",
               '        status = TextView(this).apply { text = "Mahi is ready"; visibility = View.GONE }',
               '        transcript = TextView(this).apply { text = ""; visibility = View.GONE }',
