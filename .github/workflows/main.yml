@@ -150,7 +150,7 @@ jobs:
               '        transcript = TextView(this).apply { text = ""; visibility = View.GONE }',
               "        val web = WebView(this).apply {",
               "            settings.javaScriptEnabled = true",
-              "            addJavascriptInterface(MahiAndroidBridge(), \\"MahiAndroid\\")",
+              "            addJavascriptInterface(MahiAndroidBridge(), \"MahiAndroid\")",
               "            settings.domStorageEnabled = true",
               "            settings.mediaPlaybackRequiresUserGesture = false",
               "            webViewClient = WebViewClient()",
