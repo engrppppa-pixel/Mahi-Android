@@ -32,7 +32,9 @@ jobs:
       - name: Inspect Android chat integration source
         run: |
           echo "===== MainActivity.kt ====="
-          sed -n '1,280p' mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt
+          grep -n -A85 -B12 "private fun askAi" mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt
+          grep -n -A45 -B10 "private fun settings" mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt
+          grep -n -A30 "INTERNET" mahi-build/app/src/main/AndroidManifest.xml
           echo "===== backend/server.js ====="
           if [ -f mahi-build/backend/server.js ]; then sed -n '1,240p' mahi-build/backend/server.js; fi
 
