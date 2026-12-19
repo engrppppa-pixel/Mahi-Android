@@ -4,6 +4,9 @@ import re
 p = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
 s = p.read_text()
 
+# Do not request or start microphone recognition during app startup.
+s = s.replace("        requestNeededPermissions()", "        // Permissions are requested when the user taps the matching feature.")
+
 # Keep a reference to the WebView so native recognition can return its transcript.
 if "private var mahiWebView: WebView? = null" not in s:
     anchor = "    private var pendingCameraRequest: PermissionRequest? = null"
@@ -20,7 +23,7 @@ s = s.replace(
     1,
 )
 s = s.replace(
-    "if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) status.text = "Microphone permission is available."",
+    'if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) status.text = "Microphone permission is available.",'
     "if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) Toast.makeText(this, \"Microphone permission is required for voice commands.\", Toast.LENGTH_SHORT).show()",
     1,
 )
@@ -103,7 +106,7 @@ if old_bridge not in s:
 s = s.replace(old_bridge, new_bridge, 1)
 
 # Replace the legacy permission callback: it must never start the old always-on listener.
-callback_pattern = r"    override fun onRequestPermissionsResult\\(requestCode: Int, permissions: Array<out String>, results: IntArray\\) \\{.*?\\n    \\}"
+callback_pattern = r"    override fun onRequestPermissionsResult\(requestCode: Int, permissions: Array<out String>, results: IntArray\) \{.*?\n    \}"
 callback_replacement = """    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, results)
         if (requestCode == 8422) {
