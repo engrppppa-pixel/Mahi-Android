@@ -2,6 +2,8 @@ name: Build Mahi APK (No Cloudflare)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -145,6 +147,7 @@ jobs:
                   s = s.replace("import android.widget.Toast", "import android.widget.Toast" + chr(10) + imp, 1)
 
           new_func = chr(10).join([
+              "    private var pendingWebPermissionRequest: PermissionRequest? = null",
               "    private fun buildVoiceFirstScreen() {",
               '        status = TextView(this).apply { text = "Mahi is ready"; visibility = View.GONE }',
               '        transcript = TextView(this).apply { text = ""; visibility = View.GONE }',
@@ -157,6 +160,11 @@ jobs:
               "            webChromeClient = object : WebChromeClient() {",
               "                override fun onPermissionRequest(request: PermissionRequest) {",
               "                    runOnUiThread {",
+              "                        if (request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {",
+              "                            pendingWebPermissionRequest = request",
+              "                            requestPermissions(arrayOf(Manifest.permission.CAMERA), 8421)",
+              "                            return@runOnUiThread",
+              "                        }",
               "                        val allowed = request.resources.filter { resource ->",
               "                            (resource == PermissionRequest.RESOURCE_AUDIO_CAPTURE && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) ||",
               "                            (resource == PermissionRequest.RESOURCE_VIDEO_CAPTURE && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)",
@@ -184,6 +192,29 @@ jobs:
           start = s.index("    private fun buildVoiceFirstScreen() {")
           end = s.index("    private fun rounded", start)
           s = s[:start] + new_func + s[end:]
+          old_callback = """        if (requestCode == REQ_PERMISSIONS) {
+              if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()
+              else status.text = "Microphone permission is needed for voice commands."
+          }
+      }"""
+          new_callback = """        if (requestCode == REQ_PERMISSIONS) {
+              if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()
+              else status.text = "Microphone permission is needed for voice commands."
+          } else if (requestCode == 8421) {
+              val pending = pendingWebPermissionRequest
+              pendingWebPermissionRequest = null
+              if (pending != null && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                  pending.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+              } else {
+                  pending?.deny()
+              }
+          }
+      }"""
+          if old_callback not in s:
+              raise SystemExit("Could not safely add on-demand camera permission result handling.")
+          s = s.replace(old_callback, new_callback, 1)
+          if "pendingWebPermissionRequest" not in s or "requestPermissions(arrayOf(Manifest.permission.CAMERA), 8421)" not in s:
+              raise SystemExit("On-demand camera permission wiring is incomplete.")
           p.write_text(s)
           print("Installed the real Vercel interface and corrected API language values.")
           PY
@@ -198,7 +229,7 @@ jobs:
           s = main.read_text()
 
           old_permissions = 'val needed = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS)'
-          new_permissions = 'val needed = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE, Manifest.permission.CAMERA)'
+          new_permissions = 'val needed = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS)'
           if old_permissions not in s:
               raise SystemExit("Could not find runtime permission list.")
           s = s.replace(old_permissions, new_permissions, 1)
@@ -241,13 +272,7 @@ jobs:
 
           manifest = Path("mahi-build/app/src/main/AndroidManifest.xml")
           m = manifest.read_text()
-          permission = '    <uses-permission android:name="android.permission.CALL_PHONE" />'
           camera_permission = '    <uses-permission android:name="android.permission.CAMERA" />'
-          if permission not in m:
-              app_tag = "    <application"
-              if app_tag not in m:
-                  raise SystemExit("Could not locate application tag in manifest.")
-              m = m.replace(app_tag, permission + "\n" + app_tag, 1)
           if camera_permission not in m:
               app_tag = "    <application"
               m = m.replace(app_tag, camera_permission + "\n" + app_tag, 1)
