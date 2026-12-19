@@ -31,36 +31,7 @@ jobs:
 
       - name: Configure secure Mahi AI endpoint
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          p = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
-          s = p.read_text()
-          url = "https://mahi-bilingual-chat-companion-vct7.vercel.app/api/mobile-chat"
-
-          declaration_count = s.count('private var endpoint = ""')
-          s = s.replace('private var endpoint = ""', f'private var endpoint = "{url}"', 1)
-
-          preference_count = s.count('getString("endpoint", "")')
-          s = s.replace('getString("endpoint", "")', f'getString("endpoint", "{url}")')
-
-          lines = s.splitlines()
-          forced_preference_count = 0
-          for i, line in enumerate(lines):
-              if "endpoint = prefs.getString(" in line:
-                  indent = line[:len(line) - len(line.lstrip())]
-                  lines[i] = f'{indent}endpoint = "{url}"'
-                  forced_preference_count += 1
-
-          s = "\n".join(lines) + "\n"
-          if declaration_count + preference_count + forced_preference_count == 0:
-              raise SystemExit("Could not locate Android endpoint setting; stopping build safely.")
-          if "endpoint = prefs.getString(" in s:
-              raise SystemExit("Old SharedPreferences endpoint assignment remains; stopping build.")
-          p.write_text(s)
-          print(f"Configured Mahi HTTPS endpoint (declaration={declaration_count}, preferences={preference_count}, forced_preference={forced_preference_count}).")
-          PY
-
+          python3 -c 'from pathlib import Path; p=Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt"); s=p.read_text(); u="https://mahi-bilingual-chat-companion-vct7.vercel.app/api/mobile-chat"; s=s.replace("private var endpoint = \\"\\"", "private var endpoint = \\"" + u + "\\"", 1); s=s.replace("getString(\\"endpoint\\", \\"\\")", "getString(\\"endpoint\\", \\"" + u + "\\")"); lines=s.splitlines(); n=0; out=[]; exec("for line in lines:\\n    if \\"endpoint = prefs.getString(\\" in line:\\n        line=line[:len(line)-len(line.lstrip())] + \\"endpoint = \\" + repr(u); n+=1\\n    out.append(line)"); s="\\n".join(out)+"\\n"; assert n > 0 or u in s, "Android endpoint assignment not found"; assert "endpoint = prefs.getString(" not in s, "Old endpoint preference remains"; p.write_text(s); print("Endpoint forced to Vercel; preference assignments replaced:", n)'
       - name: Align Java and Kotlin JVM targets
         run: |
           python3 - <<'PY'
