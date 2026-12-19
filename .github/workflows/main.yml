@@ -29,6 +29,12 @@ jobs:
           test -f mahi-build/settings.gradle.kts
           test -f mahi-build/app/build.gradle.kts
 
+      - name: Install original Vercel Mahi girl avatar
+        run: |
+          mkdir -p mahi-build/app/src/main/res/drawable
+          base64 --decode assets/mahi-avatar.webp.b64 > mahi-build/app/src/main/res/drawable/mahi_avatar.webp
+          test -s mahi-build/app/src/main/res/drawable/mahi_avatar.webp
+
       - name: Configure secure Mahi AI endpoint
         run: |
           python3 - <<'PY'
@@ -56,8 +62,53 @@ jobs:
               raise SystemExit("Could not locate Android endpoint setting; stopping build safely.")
           if "endpoint = prefs.getString(" in s:
               raise SystemExit("Old SharedPreferences endpoint assignment remains; stopping build.")
+          avatar_line = '        root.addView(MahiOrbView(this), LinearLayout.LayoutParams(220, 220).apply { gravity = Gravity.CENTER; bottomMargin = 20 })'
+          if avatar_line not in s:
+              raise SystemExit("Could not locate old orb view; stopping build safely.")
+          avatar_code = '''        val avatar = MahiAvatarView(this)
+                  root.addView(avatar, LinearLayout.LayoutParams(220, 220).apply { gravity = Gravity.CENTER; bottomMargin = 20 })'''
+          s = s.replace(avatar_line, avatar_code, 1)
+
+          old_settings = '.setMessage("Secure HTTPS backend ka /chat address enter karein. API key APK ya GitHub mein na rakhein.")'
+          new_settings = '.setMessage("Vercel Mahi HTTPS API address enter karein. API key APK ya GitHub mein na rakhein.")'
+          s = s.replace(old_settings, new_settings)
+          s = s.replace('hint = "https://your-domain.example/chat"', 'hint = "https://mahi-bilingual-chat-companion-vct7.vercel.app/api/mobile-chat"')
+
+          s += '''
+
+          private class MahiAvatarView(context: Context) : android.widget.ImageView(context) {
+              private val pulse = android.animation.ValueAnimator.ofFloat(0.97f, 1.035f).apply {
+                  duration = 1900
+                  repeatCount = android.animation.ValueAnimator.INFINITE
+                  repeatMode = android.animation.ValueAnimator.REVERSE
+                  interpolator = AccelerateDecelerateInterpolator()
+                  addUpdateListener {
+                      val scale = it.animatedValue as Float
+                      scaleX = scale
+                      scaleY = scale
+                  }
+              }
+
+              init {
+                  setImageResource(R.drawable.mahi_avatar)
+                  scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                  contentDescription = "Mahi animated girl avatar"
+              }
+
+              override fun onAttachedToWindow() {
+                  super.onAttachedToWindow()
+                  pulse.start()
+              }
+
+              override fun onDetachedFromWindow() {
+                  pulse.cancel()
+                  super.onDetachedFromWindow()
+              }
+          }
+          '''
           p.write_text(s)
           print("Configured Mahi HTTPS endpoint:", declaration_count, preference_count, forced_preference_count)
+          print("Installed original Vercel girl avatar with idle animation and corrected API settings.")
           PY
 
       - name: Align Java and Kotlin JVM targets
