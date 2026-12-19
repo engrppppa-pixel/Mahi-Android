@@ -257,6 +257,9 @@ jobs:
 
           main = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
           s = main.read_text()
+          for imp in ["import android.content.ComponentName", "import android.provider.Settings"]:
+              if imp not in s:
+                  s = s.replace("import android.content.Context", "import android.content.Context\\n" + imp, 1)
           start = s.find("    private fun handleWhatsApp(command: String) {")
           end = s.find("    private fun extractPerson(", start)
           if start < 0 or end < 0:
@@ -270,6 +273,11 @@ jobs:
                   if (contact == null) { speak("Contacts mein $name nahi mila."); return }
                   val message = parsed?.second ?: extractMessage(command, name)
                   if (message.isBlank()) { speak("Message ke alfaaz bhi batayein. Misal: Ali ko WhatsApp par message bhejo main aa raha hoon."); return }
+                  if (!isWhatsAppAccessibilityEnabled()) {
+                      speak("Automatic WhatsApp sending ke liye Mahi WhatsApp helper accessibility permission enable karein. Settings khol rahi hoon.")
+                      try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
+                      return
+                  }
                   val digits = contact.second.filter { it.isDigit() }
                   val international = if (digits.startsWith("0")) "92" + digits.drop(1) else digits
                   val uri = Uri.parse("https://wa.me/$international?text=${Uri.encode(message)}")
@@ -285,6 +293,12 @@ jobs:
                       getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("wa_pending", false).apply()
                       speak("WhatsApp open nahi ho saka.")
                   }
+              }
+
+              private fun isWhatsAppAccessibilityEnabled(): Boolean {
+                  val expected = ComponentName(this, WhatsAppSendAccessibilityService::class.java).flattenToString()
+                  val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+                  return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
               }
 
               private fun parseWhatsAppCommand(command: String): Pair<String, String>? {
