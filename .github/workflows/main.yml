@@ -33,23 +33,16 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           p = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
           s = p.read_text()
           url = "https://mahi-bilingual-chat-companion-vct7.vercel.app/api/mobile-chat"
 
-          s, declaration_count = re.subn(
-              r'private var endpoint\\s*=\\s*""',
-              f'private var endpoint = "{url}"',
-              s,
-              count=1,
-          )
-          s, preference_count = re.subn(
-              r'getString\\("endpoint",\\s*""\\)',
-              f'getString("endpoint", "{url}")',
-              s,
-          )
+          declaration_count = s.count('private var endpoint = ""')
+          s = s.replace('private var endpoint = ""', f'private var endpoint = "{url}"', 1)
+
+          preference_count = s.count('getString("endpoint", "")')
+          s = s.replace('getString("endpoint", "")', f'getString("endpoint", "{url}")')
 
           lines = s.splitlines()
           forced_preference_count = 0
@@ -59,11 +52,12 @@ jobs:
                   lines[i] = f'{indent}endpoint = "{url}"'
                   forced_preference_count += 1
 
+          s = "\n".join(lines) + "\n"
           if declaration_count + preference_count + forced_preference_count == 0:
               raise SystemExit("Could not locate Android endpoint setting; stopping build safely.")
-          if "endpoint = prefs.getString(" in "\\n".join(lines):
+          if "endpoint = prefs.getString(" in s:
               raise SystemExit("Old SharedPreferences endpoint assignment remains; stopping build.")
-          p.write_text("\\n".join(lines) + "\\n")
+          p.write_text(s)
           print(f"Configured Mahi HTTPS endpoint (declaration={declaration_count}, preferences={preference_count}, forced_preference={forced_preference_count}).")
           PY
 
