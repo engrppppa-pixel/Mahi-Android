@@ -29,6 +29,17 @@ jobs:
           test -f mahi-build/settings.gradle.kts
           test -f mahi-build/app/build.gradle.kts
 
+      - name: Inspect Android call integration source
+        run: |
+          echo "=== ANDROID SOURCE FILES ==="
+          find mahi-build/app/src/main -type f | sort
+          echo "=== MAIN ACTIVITY ==="
+          sed -n '1,280p' mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt
+          echo "=== MANIFEST ==="
+          cat mahi-build/app/src/main/AndroidManifest.xml
+          echo "=== ACCESSIBILITY SERVICE ==="
+          find mahi-build/app/src/main -iname '*Accessibility*' -o -iname '*Service*' | while read f; do echo "=== $f ==="; sed -n '1,260p' "$f"; done
+
       - name: Install original Vercel Mahi girl avatar
         run: |
           mkdir -p mahi-build/app/src/main/res/drawable
