@@ -250,7 +250,7 @@ jobs:
               m = m.replace(app_tag, permission + "\n" + app_tag, 1)
           if camera_permission not in m:
               app_tag = "    <application"
-              m = m.replace(app_tag, camera_permission + "\\n" + app_tag, 1)
+              m = m.replace(app_tag, camera_permission + "\n" + app_tag, 1)
           manifest.write_text(m)
 
           print("Direct call permission and ACTION_CALL are configured.")
