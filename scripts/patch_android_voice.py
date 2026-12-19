@@ -157,10 +157,10 @@ s = s.replace(
 
 helper = r"""    private fun extractContactName(command: String): String {
         val patterns = listOf(
-            Regex("(?iu)(?:mere\\\\s+liye|mery\\\\s+liye|meray\\\\s+liye)\\\\s+([\\\\p{L}][\\\\p{L}\\\\p{M}0-9'-]{1,30})\\\\s+ko"),
-            Regex("(?iu)([\\\\p{L}][\\\\p{L}\\\\p{M}0-9'-]{1,30})\\\\s+ko\\\\s+(?:whatsapp|wtsapp|message|msg|call|phone)"),
-            Regex("(?iu)(?:to|for)\\\\s+([\\\\p{L}][\\\\p{L}\\\\p{M}0-9'-]{1,30})"),
-            Regex("(?iu)(?:whatsapp|wtsapp|واٹس\\\\s*ایپ|واٹس\\\\s*اپ)\\\\s+(?:pe|par|per)\\\\s+(?:mere\\\\s+liye\\\\s+|mery\\\\s+liye\\\\s+)?([\\\\p{L}][\\\\p{L}\\\\p{M}0-9'-]{1,30})\\\\s+ko")
+            Regex("(?iu)(?:mere\\s+liye|mery\\s+liye|meray\\s+liye)\\s+([\\p{L}][\\p{L}\\p{M}0-9'-]{1,30})\\s+ko"),
+            Regex("(?iu)([\\p{L}][\\p{L}\\p{M}0-9'-]{1,30})\\s+ko\\s+(?:whatsapp|wtsapp|message|msg|call|phone)"),
+            Regex("(?iu)(?:to|for)\\s+([\\p{L}][\\p{L}\\p{M}0-9'-]{1,30})"),
+            Regex("(?iu)(?:whatsapp|wtsapp|واٹس\\s*ایپ|واٹس\\s*اپ)\\s+(?:pe|par|per)\\s+(?:mere\\s+liye\\s+|mery\\s+liye\\s+)?([\\p{L}][\\p{L}\\p{M}0-9'-]{1,30})\\s+ko")
         )
         for (pattern in patterns) {
             val match = pattern.find(command)
