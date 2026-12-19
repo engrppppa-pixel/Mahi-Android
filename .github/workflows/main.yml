@@ -37,13 +37,13 @@ jobs:
           s = p.read_text()
           url = "https://mahi-bilingual-chat-companion-vct7.vercel.app/api/mobile-chat"
           s, declaration_count = __import__("re").subn(
-              r'private var endpoint\\s*=\\s*""',
+              r'private var endpoint\s*=\s*""',
               f'private var endpoint = "{url}"',
               s,
               count=1,
           )
           s, preference_count = __import__("re").subn(
-              r'getString\\("endpoint",\\s*""\\)',
+              r'getString\("endpoint",\s*""\)',
               f'getString("endpoint", "{url}")',
               s,
           )
