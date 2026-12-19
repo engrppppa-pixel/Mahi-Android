@@ -3,6 +3,9 @@ from pathlib import Path
 p = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
 s = p.read_text()
 
+if "import android.speech.tts.UtteranceProgressListener" not in s:
+    s = s.replace("import android.speech.tts.TextToSpeech", "import android.speech.tts.TextToSpeech\\nimport android.speech.tts.UtteranceProgressListener", 1)
+
 # Keep a reference to the WebView so native recognition can return its transcript.
 if "private var mahiWebView: WebView? = null" not in s:
     anchor = "    private var pendingCameraRequest: PermissionRequest? = null"
@@ -53,6 +56,42 @@ new_bridge = """    private inner class MahiAndroidBridge {
         @JavascriptInterface
         fun stopListening() {
             runOnUiThread { stopWebVoiceRecognition() }
+        }
+
+        @JavascriptInterface
+        fun speakText(text: String, locale: String) {
+            if (text.isBlank() || text.length > 5000) return
+            runOnUiThread {
+                try {
+                    val requested = if (locale.startsWith("ur", true)) Locale("ur", "PK") else Locale("en", "PK")
+                    val languageResult = tts.setLanguage(requested)
+                    if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        tts.setLanguage(if (locale.startsWith("ur", true)) Locale("ur") else Locale.US)
+                    }
+                    tts.setSpeechRate(1.0f)
+                    tts.setPitch(1.0f)
+                    tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {}
+                        override fun onDone(utteranceId: String?) {
+                            runOnUiThread { mahiWebView?.evaluateJavascript("window.dispatchEvent(new Event('mahi-native-speech-ended'))", null) }
+                        }
+                        override fun onError(utteranceId: String?) {
+                            runOnUiThread { mahiWebView?.evaluateJavascript("window.dispatchEvent(new Event('mahi-native-speech-ended'))", null) }
+                        }
+                    })
+                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "MAHI_REPLY_" + System.currentTimeMillis())
+                } catch (_: Exception) {
+                    mahiWebView?.evaluateJavascript("window.dispatchEvent(new Event('mahi-native-speech-ended'))", null)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun stopSpeaking() {
+            runOnUiThread {
+                tts.stop()
+                mahiWebView?.evaluateJavascript("window.dispatchEvent(new Event('mahi-native-speech-ended'))", null)
+            }
         }
     }"""
 if old_bridge not in s:
@@ -134,4 +173,4 @@ if "stopWebVoiceRecognition()" not in s[s.find("override fun onDestroy"):]:
 lines = s.splitlines()
 print("\\n".join(f"{i + 1}: {lines[i]}" for i in range(194, min(214, len(lines)))))
 p.write_text(s)
-print("Native microphone now starts only from the visible mic button; hidden startup listening disabled.")
+print("Native microphone starts only from the visible mic button; Android Urdu TTS now speaks Mahi replies.")
