@@ -2,8 +2,6 @@ name: Build Mahi APK (No Cloudflare)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main, master]
 
 permissions:
   contents: read
@@ -140,6 +138,7 @@ jobs:
               "import android.webkit.WebViewClient",
               "import android.webkit.WebChromeClient",
               "import android.webkit.PermissionRequest",
+              "import android.webkit.JavascriptInterface",
           ]
           for imp in imports:
               if imp not in s:
@@ -151,6 +150,7 @@ jobs:
               '        transcript = TextView(this).apply { text = ""; visibility = View.GONE }',
               "        val web = WebView(this).apply {",
               "            settings.javaScriptEnabled = true",
+              "            addJavascriptInterface(MahiAndroidBridge(), \\"MahiAndroid\\")",
               "            settings.domStorageEnabled = true",
               "            settings.mediaPlaybackRequiresUserGesture = false",
               "            webViewClient = WebViewClient()",
@@ -165,6 +165,16 @@ jobs:
               '            loadUrl("https://mahi-bilingual-chat-companion-vct7.vercel.app/")',
               "        }",
               "        setContentView(web)",
+              "    }",
+              "",
+              "    private inner class MahiAndroidBridge {",
+              "        @JavascriptInterface",
+              "        fun handleVoiceCommand(command: String) {",
+              "            if (command.isBlank() || command.length > 500) return",
+              "            runOnUiThread {",
+              "                if (!isFinishing && !isDestroyed) handleCommand(command)",
+              "            }",
+              "        }",
               "    }",
               "",
           ])
