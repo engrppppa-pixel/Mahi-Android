@@ -310,9 +310,9 @@ jobs:
 
               private fun parseWhatsAppCommand(command: String): Pair<String, String>? {
                   val patterns = listOf(
-                      Regex("""(?iu)^\\s*(?:mahi[\\s,:-]*)?(.+?)\\s+(?:ko|کے لیے)\\s+(?:whatsapp|واٹس\\s*ایپ|واٹس\\s*اپ)\\s+(?:par|pe|پر)\\s+(?:message|msg|پیغام)\\s+(?:bhejo|bhej\\s+do|send\\s+karo|karo|kar\\s+do|likho|کر\\s+دو|بھیج\\s+دو)\\s+(.+)$"""),
-                      Regex("""(?iu)^\\s*(?:mahi[\\s,:-]*)?(?:whatsapp|واٹس\\s*ایپ|واٹس\\s*اپ)\\s+(?:par|pe|پر)\\s+(.+?)\\s+ko\\s+(?:message|msg|پیغام)\\s+(?:bhejo|bhej\\s+do|send\\s+karo|karo|kar\\s+do|کر\\s+دو|بھیج\\s+دو)\\s+(.+)$"""),
-                      Regex("""(?iu)^\\s*(?:mahi[\\s,:-]*)?send\\s+(?:a\\s+)?whatsapp\\s+message\\s+to\\s+(.+?)\\s*[:,-]\\s*(.+)$""")
+                      Regex("""(?iu)^\s*(?:mahi[\s,:-]*)?(.+?)\s+(?:ko|کے لیے)\s+(?:whatsapp|واٹس\s*ایپ|واٹس\s*اپ)\s+(?:par|pe|پر)\s+(?:message|msg|پیغام)\s+(?:bhejo|bhej\s+do|send\s+karo|karo|kar\s+do|likho|کر\s+دو|بھیج\s+دو)\s+(.+)$"""),
+                      Regex("""(?iu)^\s*(?:mahi[\s,:-]*)?(?:whatsapp|واٹس\s*ایپ|واٹس\s*اپ)\s+(?:par|pe|پر)\s+(.+?)\s+ko\s+(?:message|msg|پیغام)\s+(?:bhejo|bhej\s+do|send\s+karo|karo|kar\s+do|کر\s+دو|بھیج\s+دو)\s+(.+)$"""),
+                      Regex("""(?iu)^\s*(?:mahi[\s,:-]*)?send\s+(?:a\s+)?whatsapp\s+message\s+to\s+(.+?)\s*[:,-]\s*(.+)$""")
                   )
                   for (pattern in patterns) {
                       val match = pattern.find(command.trim()) ?: continue
@@ -434,14 +434,14 @@ jobs:
           prefs_source = main.read_text()
 
           # The Activity and AccessibilityService must use the same preference file.
-          match = re.search(r'(?:private\\s+)?(?:const\\s+)?val\\s+PREFS\\s*=\\s*"([^"]+)"', prefs_source)
+          match = re.search(r'(?:private\s+)?(?:const\s+)?val\s+PREFS\s*=\s*"([^"]+)"', prefs_source)
           if not match:
-              match = re.search(r'PREFS\\s*=\\s*"([^"]+)"', prefs_source)
+              match = re.search(r'PREFS\s*=\s*"([^"]+)"', prefs_source)
           if not match:
               raise SystemExit("Could not resolve MainActivity PREFS name; refusing to build unsafe WhatsApp helper.")
           prefs_name = match.group(1)
           svc = service.read_text()
-          svc = re.sub(r'getSharedPreferences\\("[^"]+",\\s*MODE_PRIVATE\\)', f'getSharedPreferences("{prefs_name}", MODE_PRIVATE)', svc, count=1)
+          svc = re.sub(r'getSharedPreferences\\("[^"]+",\s*MODE_PRIVATE\\)', f'getSharedPreferences("{prefs_name}", MODE_PRIVATE)', svc, count=1)
           if f'getSharedPreferences("{prefs_name}", MODE_PRIVATE)' not in svc:
               raise SystemExit("Could not align WhatsApp service preferences.")
           service.write_text(svc)
@@ -492,7 +492,20 @@ jobs:
               android:notificationTimeout="100"
               android:canRetrieveWindowContent="true"
               android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
-              android:description="@string/app_name" />
+              android:description="@string/whatsapp_accessibility_description" />
+          ''')
+          strings = root / "res/values/strings.xml"
+          strings.parent.mkdir(parents=True, exist_ok=True)
+          if strings.exists():
+              existing = strings.read_text()
+              if "whatsapp_accessibility_description" not in existing:
+                  existing = existing.replace("</resources>", '    <string name="whatsapp_accessibility_description">Mahi WhatsApp message helper</string>\\n</resources>')
+                  strings.write_text(existing)
+          else:
+              strings.write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="whatsapp_accessibility_description">Mahi WhatsApp message helper</string>
+          </resources>
           ''')
           print("WhatsApp helper now shares the exact Activity preferences and is registered in AndroidManifest.")
           PY
