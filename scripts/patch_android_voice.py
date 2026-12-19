@@ -10,7 +10,7 @@ if "private var mahiWebView: WebView? = null" not in s:
         raise SystemExit("WebView permission patch marker missing")
     s = s.replace(anchor, anchor + "\n    private var mahiWebView: WebView? = null\n    private var webRecognizer: SpeechRecognizer? = null", 1)
 
-s = s.replace("            setContentView(web)", "            mahiWebView = web\n            setContentView(web)", 1)
+s = s.replace("        setContentView(web)", "        mahiWebView = web\n        setContentView(web)", 1)
 
 # The webpage owns the microphone button. Do not start a second hidden listener on app launch.
 s = s.replace(
