@@ -140,36 +140,25 @@ jobs:
               "import android.webkit.WebViewClient",
               "import android.webkit.WebChromeClient",
               "import android.webkit.PermissionRequest",
-              "import android.webkit.JavascriptInterface",
           ]
           for imp in imports:
               if imp not in s:
                   s = s.replace("import android.widget.Toast", "import android.widget.Toast" + chr(10) + imp, 1)
 
           new_func = chr(10).join([
-              "    private var pendingWebPermissionRequest: PermissionRequest? = null",
               "    private fun buildVoiceFirstScreen() {",
               '        status = TextView(this).apply { text = "Mahi is ready"; visibility = View.GONE }',
               '        transcript = TextView(this).apply { text = ""; visibility = View.GONE }',
               "        val web = WebView(this).apply {",
               "            settings.javaScriptEnabled = true",
-              "            addJavascriptInterface(MahiAndroidBridge(), \"MahiAndroid\")",
               "            settings.domStorageEnabled = true",
               "            settings.mediaPlaybackRequiresUserGesture = false",
               "            webViewClient = WebViewClient()",
               "            webChromeClient = object : WebChromeClient() {",
               "                override fun onPermissionRequest(request: PermissionRequest) {",
               "                    runOnUiThread {",
-              "                        if (request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {",
-              "                            pendingWebPermissionRequest = request",
-              "                            requestPermissions(arrayOf(Manifest.permission.CAMERA), 8421)",
-              "                            return@runOnUiThread",
-              "                        }",
-              "                        val allowed = request.resources.filter { resource ->",
-              "                            (resource == PermissionRequest.RESOURCE_AUDIO_CAPTURE && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) ||",
-              "                            (resource == PermissionRequest.RESOURCE_VIDEO_CAPTURE && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)",
-              "                        }",
-              "                        if (allowed.isNotEmpty()) request.grant(allowed.toTypedArray()) else request.deny()",
+              "                        val audio = request.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }",
+              "                        if (audio.isNotEmpty() && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) request.grant(audio.toTypedArray()) else request.deny()",
               "                    }",
               "                }",
               "            }",
@@ -178,105 +167,12 @@ jobs:
               "        setContentView(web)",
               "    }",
               "",
-              "    private inner class MahiAndroidBridge {",
-              "        @JavascriptInterface",
-              "        fun handleVoiceCommand(command: String) {",
-              "            if (command.isBlank() || command.length > 500) return",
-              "            runOnUiThread {",
-              "                if (!isFinishing && !isDestroyed) handleCommand(command)",
-              "            }",
-              "        }",
-              "    }",
-              "",
           ])
           start = s.index("    private fun buildVoiceFirstScreen() {")
           end = s.index("    private fun rounded", start)
           s = s[:start] + new_func + s[end:]
-          callback_start = s.index("    override fun onRequestPermissionsResult(")
-          callback_end = s.index("    private fun startListening()", callback_start)
-          callback = s[callback_start:callback_end]
-          marker = "        }\n    }\n\n"
-          if marker not in callback:
-              raise SystemExit("Could not locate the Android permission callback end.")
-          camera_result = """        } else if (requestCode == 8421) {
-              val pending = pendingWebPermissionRequest
-              pendingWebPermissionRequest = null
-              if (pending != null && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                  pending.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
-              } else {
-                  pending?.deny()
-              }
-          }
-      }\n\n"""
-          callback = callback.replace(marker, camera_result, 1)
-          s = s[:callback_start] + callback + s[callback_end:]
-          if "pendingWebPermissionRequest" not in s or "requestPermissions(arrayOf(Manifest.permission.CAMERA), 8421)" not in s:
-              raise SystemExit("On-demand camera permission wiring is incomplete.")
           p.write_text(s)
           print("Installed the real Vercel interface and corrected API language values.")
-          PY
-
-      - name: Enable direct calls using the phone default SIM
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import textwrap
-
-          main = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
-          s = main.read_text()
-
-          old_permissions = 'val needed = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS)'
-          new_permissions = 'val needed = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS)'
-          if old_permissions not in s:
-              raise SystemExit("Could not find runtime permission list.")
-          s = s.replace(old_permissions, new_permissions, 1)
-
-          old_call = '''    private fun handleCall(command: String) {
-        val name = extractPerson(command, listOf("call", "phone", "ko call", "ko phone", "کال", "فون", "milao", "karo"))
-        if (name.isBlank()) { speak("Kis contact ko call karni hai? Naam batayein."); return }
-        val contact = findContact(name)
-        if (contact == null) { speak("Contacts mein $name nahi mila."); return }
-        speak("${contact.first} ke liye dialer khol rahi hoon. Call confirm kar dein.")
-        try { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(contact.second)}"))) }
-        catch (_: Exception) { speak("Phone dialer open nahi ho saka.") }
-    }'''
-          new_call = '''    private fun handleCall(command: String) {
-        val name = extractPerson(command, listOf("call", "phone", "ko call", "ko phone", "کال", "فون", "milao", "karo", "kar do"))
-        if (name.isBlank()) { speak("Kis contact ko call karni hai? Naam batayein."); return }
-        val contact = findContact(name)
-        if (contact == null) { speak("Contacts mein $name nahi mila."); return }
-        val telUri = Uri.parse("tel:${Uri.encode(contact.second)}")
-        if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
-            speak("Direct call ki permission nahi mili. Dialer khol rahi hoon.")
-            try { startActivity(Intent(Intent.ACTION_DIAL, telUri)) }
-            catch (_: Exception) { speak("Phone dialer open nahi ho saka.") }
-            return
-        }
-        speak("${contact.first} ko SIM ki phone default setting se call kar rahi hoon.")
-        try {
-            startActivity(Intent(Intent.ACTION_CALL, telUri))
-        } catch (_: SecurityException) {
-            speak("Direct call allow nahi hui. Dialer khol rahi hoon.")
-            try { startActivity(Intent(Intent.ACTION_DIAL, telUri)) } catch (_: Exception) {}
-        } catch (_: Exception) {
-            speak("Call start nahi ho saki.")
-        }
-    }'''
-          if old_call not in s:
-              raise SystemExit("Could not safely locate the original call handler.")
-          s = s.replace(old_call, new_call, 1)
-          main.write_text(s)
-
-          manifest = Path("mahi-build/app/src/main/AndroidManifest.xml")
-          m = manifest.read_text()
-          camera_permission = '    <uses-permission android:name="android.permission.CAMERA" />'
-          if camera_permission not in m:
-              app_tag = "    <application"
-              m = m.replace(app_tag, camera_permission + "\n" + app_tag, 1)
-          manifest.write_text(m)
-
-          print("Direct call permission and ACTION_CALL are configured.")
-          print("If permission is declined, Mahi safely falls back to the dialer.")
           PY
 
       - name: Align Java and Kotlin JVM targets
