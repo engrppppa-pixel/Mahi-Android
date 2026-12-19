@@ -8,18 +8,18 @@ if "private var mahiWebView: WebView? = null" not in s:
     anchor = "    private var pendingCameraRequest: PermissionRequest? = null"
     if anchor not in s:
         raise SystemExit("WebView permission patch marker missing")
-    s = s.replace(anchor, anchor + "\n    private var mahiWebView: WebView? = null\n    private var webRecognizer: SpeechRecognizer? = null", 1)
+    s = s.replace(anchor, anchor + "\n    private var mahiWebView: WebView? = null\n    private var webRecognizer: SpeechRecognizer? = null\n    private var pendingWebVoiceLocale: String? = null", 1)
 
 s = s.replace("        setContentView(web)", "        mahiWebView = web\n        setContentView(web)", 1)
 
 # The webpage owns the microphone button. Do not start a second hidden listener on app launch.
 s = s.replace(
-    "if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), REQ_PERMISSIONS) else startListening()",
+    "if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), REQ_PERMISSIONS)",
     "if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), REQ_PERMISSIONS)",
     1,
 )
 s = s.replace(
-    "if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()",
+    "if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) status.text = "Microphone permission is available."",
     "if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) Toast.makeText(this, \"Microphone permission is required for voice commands.\", Toast.LENGTH_SHORT).show()",
     1,
 )
@@ -46,7 +46,13 @@ new_bridge = """    private inner class MahiAndroidBridge {
         @JavascriptInterface
         fun startListening(locale: String) {
             runOnUiThread {
-                if (!isFinishing && !isDestroyed) startWebVoiceRecognition(locale)
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    pendingWebVoiceLocale = locale
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 8422)
+                } else {
+                    startWebVoiceRecognition(locale)
+                }
             }
         }
 
@@ -110,7 +116,8 @@ methods = """    private fun dispatchWebTranscript(statusValue: String, textValu
     private fun startWebVoiceRecognition(locale: String) {
         stopWebVoiceRecognition()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            dispatchWebTranscript("denied")
+            pendingWebVoiceLocale = locale
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 8422)
             return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
