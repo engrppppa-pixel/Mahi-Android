@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 p = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
 s = p.read_text()
@@ -100,6 +101,24 @@ new_bridge = """    private inner class MahiAndroidBridge {
 if old_bridge not in s:
     raise SystemExit("Native JavaScript bridge block not found")
 s = s.replace(old_bridge, new_bridge, 1)
+
+# Replace the legacy permission callback: it must never start the old always-on listener.
+callback_pattern = r"    override fun onRequestPermissionsResult\\(requestCode: Int, permissions: Array<out String>, results: IntArray\\) \\{.*?\\n    \\}"
+callback_replacement = """    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode == 8422) {
+            val locale = pendingWebVoiceLocale
+            pendingWebVoiceLocale = null
+            if (results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED && locale != null) {
+                startWebVoiceRecognition(locale)
+            } else {
+                dispatchWebTranscript("denied")
+            }
+        }
+    }"""
+s, callback_count = re.subn(callback_pattern, callback_replacement, s, count=1, flags=re.S)
+if callback_count != 1:
+    raise SystemExit("Could not replace legacy microphone permission callback")
 
 methods = """    private fun dispatchWebTranscript(statusValue: String, textValue: String = "") {
         val detail = JSONObject().put("status", statusValue).put("text", textValue)
