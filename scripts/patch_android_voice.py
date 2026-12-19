@@ -152,7 +152,7 @@ if contact_gate not in s:
 
 s = s.replace(
     'q.contains("whatsapp") || q.contains("واٹس ایپ") || q.contains("واٹس اپ") -> handleWhatsApp(command)',
-    'q.contains("whatsapp") || q.contains("wtsapp") || q.contains("what\\'s app") || q.contains("واٹس ایپ") || q.contains("واٹس اپ") -> handleWhatsApp(command)'
+    'q.contains("whatsapp") || q.contains("wtsapp") || q.contains("واٹس ایپ") || q.contains("واٹس اپ") -> handleWhatsApp(command)'
 )
 
 helper = r"""    private fun extractContactName(command: String): String {
