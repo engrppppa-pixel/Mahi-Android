@@ -20,7 +20,7 @@ s = s.replace(
 )
 s = s.replace(
     "if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()",
-    "if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) status.text = \"Microphone permission is needed for voice commands.\"",
+    "// Microphone permission denial is reported by the webpage when the mic is tapped.",
     1,
 )
 
