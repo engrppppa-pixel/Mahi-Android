@@ -22,12 +22,6 @@ s = s.replace(
     "if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), REQ_PERMISSIONS)",
     1,
 )
-s = s.replace(
-    'if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) status.text = "Microphone permission is available.",'
-    "if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) Toast.makeText(this, \"Microphone permission is required for voice commands.\", Toast.LENGTH_SHORT).show()",
-    1,
-)
-
 # Extend the JavaScript bridge: recognition starts only after the user taps the webpage mic.
 old_bridge = """    private inner class MahiAndroidBridge {
         @JavascriptInterface
