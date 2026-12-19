@@ -29,6 +29,13 @@ jobs:
           test -f mahi-build/settings.gradle.kts
           test -f mahi-build/app/build.gradle.kts
 
+      - name: Inspect Android chat integration source
+        run: |
+          echo "===== MainActivity.kt ====="
+          sed -n '1,280p' mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt
+          echo "===== backend/server.js ====="
+          if [ -f mahi-build/backend/server.js ]; then sed -n '1,240p' mahi-build/backend/server.js; fi
+
       - name: Align Java and Kotlin JVM targets
         run: |
           python3 - <<'PY'
