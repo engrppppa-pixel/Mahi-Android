@@ -47,10 +47,17 @@ jobs:
               f'getString("endpoint", "{url}")',
               s,
           )
+          # Prevent an old SharedPreferences value from overriding the
+          # endpoint compiled into this APK.
+          s, forced_preference_count = __import__("re").subn(
+              r'(?m)^(\\s*)endpoint\\s*=\\s*prefs\\.getString\\("endpoint",\\s*.*?\\)\\s*\\?:\\s*.*$',
+              lambda m: f'{m.group(1)}endpoint = "{url}"',
+              s,
+          )
           if declaration_count + preference_count == 0:
               raise SystemExit("Could not locate Android endpoint setting; stopping build safely.")
           p.write_text(s)
-          print(f"Configured Mahi HTTPS endpoint (declaration={declaration_count}, preferences={preference_count}).")
+          print(f"Configured Mahi HTTPS endpoint (declaration={declaration_count}, preferences={preference_count}, forced_preference={forced_preference_count}).")
           PY
 
       - name: Align Java and Kotlin JVM targets
