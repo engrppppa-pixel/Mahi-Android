@@ -50,7 +50,115 @@ jobs:
           # Prevent an old SharedPreferences value from overriding the
           # endpoint compiled into this APK.
           s, forced_preference_count = __import__("re").subn(
-              r'(?m)^(s*)endpoints*=s*prefs.getString("endpoint",s*.*?)s*?:s*.*
+              r'(?m)^(\s*)endpoint\s*=\s*prefs\.getString\("endpoint",\s*.*?\)\s*\?:\s*.*
+              lambda m: f'{m.group(1)}endpoint = "{url}"',
+              s,
+          )
+          if declaration_count + preference_count == 0:
+              raise SystemExit("Could not locate Android endpoint setting; stopping build safely.")
+          p.write_text(s)
+          print(f"Configured Mahi HTTPS endpoint (declaration={declaration_count}, preferences={preference_count}, forced_preference={forced_preference_count}).")
+          PY
+
+      - name: Align Java and Kotlin JVM targets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("mahi-build/app/build.gradle.kts")
+          s = p.read_text()
+          if "compileOptions" not in s:
+              s = s.replace(
+                  "    compileSdk = 35\n",
+                  "    compileSdk = 35\n"
+                  "    compileOptions {\n"
+                  "        sourceCompatibility = JavaVersion.VERSION_17\n"
+                  "        targetCompatibility = JavaVersion.VERSION_17\n"
+                  "    }\n"
+                  "    kotlinOptions {\n"
+                  "        jvmTarget = \"17\"\n"
+                  "    }\n",
+                  1,
+              )
+          if "compileOptions" not in s or 'jvmTarget = "17"' not in s:
+              raise SystemExit("Could not apply Java/Kotlin JVM target settings")
+          p.write_text(s)
+          PY
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK
+        run: gradle -p mahi-build --no-daemon assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mahi-v1.7-APK
+          path: mahi-build/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+,
+              lambda m: f'{m.group(1)}endpoint = "{url}"',
+              s,
+          )
+          if declaration_count + preference_count == 0:
+              raise SystemExit("Could not locate Android endpoint setting; stopping build safely.")
+          p.write_text(s)
+          print(f"Configured Mahi HTTPS endpoint (declaration={declaration_count}, preferences={preference_count}, forced_preference={forced_preference_count}).")
+          PY
+
+      - name: Align Java and Kotlin JVM targets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("mahi-build/app/build.gradle.kts")
+          s = p.read_text()
+          if "compileOptions" not in s:
+              s = s.replace(
+                  "    compileSdk = 35\n",
+                  "    compileSdk = 35\n"
+                  "    compileOptions {\n"
+                  "        sourceCompatibility = JavaVersion.VERSION_17\n"
+                  "        targetCompatibility = JavaVersion.VERSION_17\n"
+                  "    }\n"
+                  "    kotlinOptions {\n"
+                  "        jvmTarget = \"17\"\n"
+                  "    }\n",
+                  1,
+              )
+          if "compileOptions" not in s or 'jvmTarget = "17"' not in s:
+              raise SystemExit("Could not apply Java/Kotlin JVM target settings")
+          p.write_text(s)
+          PY
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK
+        run: gradle -p mahi-build --no-daemon assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mahi-v1.7-APK
+          path: mahi-build/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+,
               lambda m: f'{m.group(1)}endpoint = "{url}"',
               s,
           )
