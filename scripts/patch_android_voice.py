@@ -191,7 +191,7 @@ helper = r"""    private fun extractContactName(command: String): String {
             val match = pattern.find(command)
             if (match != null) return match.groupValues[1].trim()
         }
-        return extractPerson(command, listOf("whatsapp", "wtsapp", "what's app", "واٹس ایپ", "واٹس اپ", "ko message", "ko msg", "message bhejo", "msg bhejo"))
+        return extractPerson(command, listOf("whatsapp", "wtsapp", "what's app", "واٹس ایپ", "واٹس اپ", "ko message", "ko msg", "message bhejo", "msg bhejo", "call", "phone", "کال", "فون"))
     }
 
 """
