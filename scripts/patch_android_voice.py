@@ -293,6 +293,122 @@ if "stopWebVoiceRecognition()" not in s[s.find("override fun onDestroy"):]:
         if close >= 0:
             s = s[:close] + "\n        stopWebVoiceRecognition()" + s[close:]
 
+
+# Make WhatsApp commands open a real chat draft using Android's ACTION_VIEW deep link.
+# This intentionally prepares the message only; WhatsApp controls the final Send action.
+for imp in ["import android.net.Uri", "import android.provider.ContactsContract"]:
+    if imp not in s:
+        s = s.replace("import android.webkit.WebView", "import android.webkit.WebView\n" + imp, 1)
+
+whatsapp_methods = r"""
+    private fun openWhatsAppHome() {
+        val packages = listOf("com.whatsapp", "com.whatsapp.w4b")
+        for (packageName in packages) {
+            try {
+                val launch = packageManager.getLaunchIntentForPackage(packageName)
+                if (launch != null) {
+                    startActivity(launch)
+                    return
+                }
+            } catch (_: Exception) {}
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/")))
+        } catch (_: Exception) {
+            speak("WhatsApp is device par install nahi hai.")
+        }
+    }
+
+    private fun findWhatsAppContactNumber(name: String): String? {
+        if (name.isBlank()) return null
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+        )
+        val cursor = contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            projection,
+            "\${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
+            arrayOf("%$name%"),
+            null
+        )
+        cursor?.use {
+            if (it.moveToFirst()) return it.getString(0)
+        }
+        return null
+    }
+
+    private fun extractWhatsAppBody(command: String): String {
+        val patterns = listOf(
+            Regex("(?iu)(?:message|msg)\\s+(?:bhejo|bhej\\s+do|send|karo|kry|krdo|kar\\s+do|likho|likh\\s+do)\\s+(?:ke\\s+|that\\s+)?(.+)$"),
+            Regex("(?iu)(?:keh\\s+do|likh\\s+do|likho)\\s*[:,-]?\\s*(.+)$"),
+            Regex("(?iu)(?:message|msg)\\s*[:,-]\\s*(.+)$")
+        )
+        for (pattern in patterns) {
+            val body = pattern.find(command)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+            if (body.isNotBlank()) return body
+        }
+        return ""
+    }
+
+    private fun handleWhatsApp(command: String) {
+        val contactName = extractContactName(command)
+        if (contactName.isBlank()) {
+            openWhatsAppHome()
+            speak("WhatsApp khol rahi hun. Contact ka naam batayein.")
+            return
+        }
+
+        val rawNumber = try { findWhatsAppContactNumber(contactName) } catch (_: Exception) { null }
+        if (rawNumber.isNullOrBlank()) {
+            openWhatsAppHome()
+            speak("$contactName ka number Contacts mein nahi mila. WhatsApp khol diya hai.")
+            return
+        }
+
+        var digits = rawNumber.filter { it.isDigit() }
+        if (digits.startsWith("00")) digits = digits.drop(2)
+        else if (digits.startsWith("0")) digits = "92" + digits.drop(1)
+        else if (digits.length == 10 && !digits.startsWith("92")) digits = "92$digits"
+
+        if (digits.length < 10) {
+            openWhatsAppHome()
+            speak("Contact ka number WhatsApp ke liye theek nahi hai. WhatsApp khol diya hai.")
+            return
+        }
+
+        val body = extractWhatsAppBody(command)
+        val uri = Uri.parse(
+            "https://wa.me/$digits" +
+                if (body.isNotBlank()) "?text=" + Uri.encode(body) else ""
+        )
+        val packages = listOf("com.whatsapp", "com.whatsapp.w4b")
+        for (packageName in packages) {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, uri).setPackage(packageName)
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                speak(if (body.isBlank()) "WhatsApp chat khol rahi hun." else "WhatsApp par message tayyar kar diya hai.")
+                return
+            } catch (_: Exception) {}
+        }
+
+        openWhatsAppHome()
+        speak("WhatsApp chat open nahi ho saki. WhatsApp installed aur updated hona chahiye.")
+    }
+
+"""
+if "private fun findWhatsAppContactNumber(name: String)" not in s:
+    marker = "    private fun rounded"
+    if marker not in s:
+        raise SystemExit("Could not find insertion point for WhatsApp helpers")
+    pattern = r"    private fun handleWhatsApp\(command: String\)\s*\{.*?(?=\n    (?:private|override) fun |\n    private inner class |\Z)"
+    s, count = re.subn(pattern, "", s, count=1, flags=re.S)
+    if count != 1:
+        raise SystemExit("Could not safely locate original handleWhatsApp(command) method")
+    s = s.replace(marker, whatsapp_methods + marker, 1)
+
+
 lines = s.splitlines()
 print("\\n".join(f"{i + 1}: {lines[i]}" for i in range(194, min(214, len(lines)))))
 p.write_text(s)
