@@ -69,8 +69,22 @@ new_bridge = """    private inner class MahiAndroidBridge {
                     if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
                         tts.setLanguage(if (locale.startsWith("ur", true)) Locale("ur") else Locale.US)
                     }
-                    tts.setSpeechRate(1.0f)
-                    tts.setPitch(1.0f)
+                    // Prefer an installed feminine Urdu voice when the Android TTS engine exposes one.
+                    // Voice names vary by engine/device, so keep a safe language-matched fallback.
+                    val languageVoices = tts.voices?.filter {
+                        it.locale.language.equals(requested.language, ignoreCase = true)
+                    } ?: emptyList()
+                    val preferredFemaleVoice = languageVoices.firstOrNull {
+                        Regex("female|woman|uzma|mahnoor|asma|noor|sara|sarah|fatima|hira|aisha|ayesha|sana", RegexOption.IGNORE_CASE)
+                            .containsMatchIn(it.name)
+                    } ?: languageVoices.firstOrNull {
+                        it.locale.country.equals("PK", ignoreCase = true)
+                    } ?: languageVoices.firstOrNull()
+                    if (preferredFemaleVoice != null) tts.voice = preferredFemaleVoice
+                    // A slightly slower pace and gentle pitch lift soften the delivery;
+                    // the actual voice character still depends on voices installed on the phone.
+                    tts.setSpeechRate(0.94f)
+                    tts.setPitch(1.10f)
                     tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {}
                         override fun onDone(utteranceId: String?) {
