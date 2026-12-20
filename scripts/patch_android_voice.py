@@ -249,7 +249,7 @@ methods = """    private fun dispatchWebTranscript(statusValue: String, textValu
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
                 override fun onError(error: Int) {
-                    dispatchWebTranscript(if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) "denied" else "nothing")
+                    dispatchWebTranscript(when (error) { SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "denied"; SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "nothing"; else -> "failed" })
                     stopWebVoiceRecognition()
                 }
                 override fun onResults(results: Bundle?) {
