@@ -2,8 +2,6 @@ name: Build Mahi APK (No Cloudflare)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
