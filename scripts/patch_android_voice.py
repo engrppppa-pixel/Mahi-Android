@@ -4,6 +4,17 @@ import re
 p = Path("mahi-build/app/src/main/java/com/mahi/assistant/MainActivity.kt")
 s = p.read_text()
 
+# The legacy recognizer in the original activity also auto-started from onResume.
+# The WebView now owns the single voice session; remove the competing native loop.
+old_resume = "override fun onResume() { super.onResume(); screenActive = true; if (::status.isInitialized && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) scheduleRestart(500) }"
+new_resume = "override fun onResume() { super.onResume(); screenActive = true }"
+if old_resume in s:
+    s = s.replace(old_resume, new_resume, 1)
+old_pause = "override fun onPause() { screenActive = false; super.onPause(); listening = false; try { recognizer?.cancel() } catch (_: Exception) {} }"
+new_pause = "override fun onPause() { screenActive = false; stopWebVoiceRecognition(); super.onPause(); listening = false; try { recognizer?.cancel() } catch (_: Exception) {} }"
+if old_pause in s:
+    s = s.replace(old_pause, new_pause, 1)
+
 # Do not request or start microphone recognition during app startup.
 s = s.replace("        requestNeededPermissions()", "        // Permissions are requested when the user taps the matching feature.")
 
