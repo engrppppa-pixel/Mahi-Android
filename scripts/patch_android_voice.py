@@ -328,7 +328,7 @@ whatsapp_methods = r"""
         val cursor = contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             projection,
-            "\${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
             arrayOf("%$name%"),
             null
         )
