@@ -99,6 +99,21 @@ if "requestCode == 8421" not in callback:
     callback = callback.replace(close, extra, 1)
     s = s[:start] + callback + s[end:]
 
+# Restrict the privileged WebView to trusted Mahi HTTPS origins.
+client_anchor = "                override fun onPageFinished(view: WebView, url: String) {"
+guard = """                override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                    val uri = Uri.parse(url)
+                    val allowedHosts = setOf("mahi-bilingual-chat-companion-vct7.vercel.app", "mahi-bilingual-chat-companion.vercel.app", "mahi-bilingual-chat-companion.lovable.app")
+                    if (uri.scheme == "https" && uri.host in allowedHosts) return false
+                    try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) {}
+                    return true
+                }
+
+"""
+if "override fun shouldOverrideUrlLoading(view: WebView, url: String)" not in s:
+    if client_anchor not in s: raise SystemExit("WebViewClient navigation insertion point not found")
+    s = s.replace(client_anchor, guard + client_anchor, 1)
+
 main.write_text(s)
 
 # Declare camera capability without asking for it at app startup.
@@ -110,6 +125,14 @@ if permission not in xml:
     if app not in xml:
         raise SystemExit("Manifest application element not found")
     xml = xml.replace(app, permission + "\n" + app, 1)
+if "<queries>" not in xml:
+    query_block = """    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+    </queries>
+"""
+    xml = xml.replace("    <application", query_block + "    <application", 1)
+xml = re.sub(r'android:allowBackup="true"', 'android:allowBackup="false"', xml, count=1)
 manifest.write_text(xml)
 
-print("Native command bridge added; CAMERA is requested only on a WebView video-capture request.")
+print("Native command bridge added; camera permission is on demand; WebView navigation and backup hardened.")
