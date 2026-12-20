@@ -2,6 +2,8 @@ name: Build Mahi APK (No Cloudflare)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -12,6 +14,36 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Verify live Mahi web app and Pakistani Urdu neural voice
+        run: |
+          set -euo pipefail
+          BASE_URL="https://mahi-bilingual-chat-companion-vct7.vercel.app"
+          echo "Waiting for the latest Vercel deployment..."
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --silent --show-error --fail "$BASE_URL/" -o /tmp/mahi-home.html; then
+              ready=1
+              break
+            fi
+            sleep 10
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "Mahi web deployment did not become available."
+            exit 1
+          fi
+          echo "Checking actual Urdu neural audio generation..."
+          curl --silent --show-error --fail \
+            -X POST \
+            -H "Origin: $BASE_URL" \
+            -H "Content-Type: application/json" \
+            --data '{"text":"السلام علیکم، میں ماہی ہوں۔"}' \
+            -D /tmp/mahi-tts-headers.txt \
+            -o /tmp/mahi-tts-smoke.mp3 \
+            "$BASE_URL/api/tts"
+          grep -qi "^content-type: audio/mpeg" /tmp/mahi-tts-headers.txt
+          test "$(wc -c < /tmp/mahi-tts-smoke.mp3)" -gt 500
+          echo "Live Pakistani Urdu neural TTS returned an audio file."
 
       - name: Find and extract reviewed Mahi Android ZIP
         run: |
@@ -227,6 +259,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Mahi-v1.7-APK
+          name: Mahi-v1.7-FINAL-APK
           path: mahi-build/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
